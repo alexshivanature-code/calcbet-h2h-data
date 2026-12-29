@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       seasons:
-        description: "Temporadas SP1 (ej: 2627,2526,2425,2324,2223)"
+        description: "Temporadas (ej: 2627,2526,2425,2324,2223,2122,2021,1920,1819,1718)"
         required: false
         default: "2627,2526,2425,2324,2223,2122,2021,1920,1819,1718"
   repository_dispatch:
@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Build H2H JSON from football-data.co.uk
+      - name: Build H2H JSONs from football-data.co.uk
         run: |
           python - <<'EOF'
           import csv
@@ -40,27 +40,25 @@ jobs:
           from datetime import datetime, timezone
           from pathlib import Path
 
-          path = Path("h2h_10y_la_liga.json")
-          data = json.loads(path.read_text(encoding="utf-8"))
-          matches_store = data.setdefault("matches", {})
-
           event_path = os.environ.get("GITHUB_EVENT_PATH", "")
           seasons_raw = ""
+          extra_titles_by_league = {}
           if event_path and os.path.exists(event_path):
               ev_json = json.loads(Path(event_path).read_text(encoding="utf-8"))
               inputs = ev_json.get("inputs") or {}
               payload = ev_json.get("client_payload") or {}
               seasons_raw = str(payload.get("seasons") or inputs.get("seasons") or "").strip()
+              if isinstance(payload.get("matches_by_league"), dict):
+                  extra_titles_by_league = payload["matches_by_league"]
 
           if not seasons_raw:
               seasons_raw = "2627,2526,2425,2324,2223,2122,2021,1920,1819,1718"
-
           seasons = [s.strip() for s in seasons_raw.split(",") if s.strip()]
 
           def norm(name: str) -> str:
               s = unicodedata.normalize("NFD", name.lower())
               s = "".join(c for c in s if unicodedata.category(c) != "Mn")
-              s = re.sub(r"\b(cf|fc|cd|ud|rcd|sd|ca|club|de|del|la|las|el|los|real|atletico|deportivo)\b", " ", s)
+              s = re.sub(r"\b(cf|fc|cd|ud|rcd|sd|ca|club|de|del|la|las|el|los|real|atletico|deportivo|afc|utd|united|city)\b", " ", s)
               s = re.sub(r"[^a-z0-9]+", " ", s).strip()
               aliases = {
                   "athletic bilbao": "athletic",
@@ -77,44 +75,20 @@ jobs:
                   "ca osasuna": "osasuna",
                   "rayo vallecano": "vallecano",
                   "real sociedad": "sociedad",
-                  "real madrid": "real madrid",
-                  "barcelona": "barcelona",
-                  "fc barcelona": "barcelona",
-                  "sevilla": "sevilla",
-                  "valencia": "valencia",
-                  "villarreal": "villarreal",
-                  "getafe": "getafe",
-                  "levante": "levante",
-                  "elche": "elche",
-                  "malaga": "malaga",
-                  "la coruna": "la coruna",
-                  "racing santander": "santander",
-                  "real racing santander": "santander",
+                  "brighton and hove albion": "brighton",
+                  "brighton": "brighton",
+                  "tottenham hotspur": "tottenham",
+                  "wolverhampton wanderers": "wolves",
+                  "nottingham forest": "nottm forest",
+                  "newcastle united": "newcastle",
+                  "west ham united": "west ham",
+                  "manchester united": "man united",
+                  "manchester city": "man city",
+                  "inter milan": "inter",
+                  "ac milan": "milan",
+                  "paris saint germain": "paris sg",
               }
               return aliases.get(s, s)
-
-          headers = {"User-Agent": "Mozilla/5.0"}
-          rows = []
-          loaded_seasons = 0
-          for season in seasons:
-              url = f"https://www.football-data.co.uk/mmz4281/{season}/SP1.csv"
-              try:
-                  req = urllib.request.Request(url, headers=headers)
-                  with urllib.request.urlopen(req, timeout=20) as resp:
-                      raw = resp.read().decode("utf-8", errors="replace")
-                  reader = csv.DictReader(io.StringIO(raw))
-                  count = 0
-                  for r in reader:
-                      h = (r.get("HomeTeam") or "").strip()
-                      a = (r.get("AwayTeam") or "").strip()
-                      if not h or not a:
-                          continue
-                      rows.append(r)
-                      count += 1
-                  print(f"SP1 {season}: {count} partidos cargados")
-                  loaded_seasons += 1
-              except Exception as exc:
-                  print(f"Aviso SP1 {season}: {exc}")
 
           def to_int(val):
               try:
@@ -130,202 +104,206 @@ jobs:
                       pass
               return datetime.min
 
-          pair_rows = {}
-          for r in rows:
-              key = tuple(sorted([norm(r["HomeTeam"]), norm(r["AwayTeam"])]))
-              pair_rows.setdefault(key, []).append(r)
+          def load_league_rows(code: str):
+              headers = {"User-Agent": "Mozilla/5.0"}
+              rows = []
+              loaded = 0
+              for season in seasons:
+                  url = f"https://www.football-data.co.uk/mmz4281/{season}/{code}.csv"
+                  try:
+                      req = urllib.request.Request(url, headers=headers)
+                      with urllib.request.urlopen(req, timeout=20) as resp:
+                          raw = resp.read().decode("utf-8", errors="replace")
+                      reader = csv.DictReader(io.StringIO(raw))
+                      cnt = 0
+                      for r in reader:
+                          h = (r.get("HomeTeam") or "").strip()
+                          a = (r.get("AwayTeam") or "").strip()
+                          if h and a:
+                              rows.append(r)
+                              cnt += 1
+                      print(f"{code} {season}: {cnt} partidos")
+                      loaded += 1
+                  except Exception as exc:
+                      print(f"Aviso {code} {season}: {exc}")
+              return rows, loaded
 
-          updated = 0
-          for title in list(matches_store.keys()):
-              parts = re.split(r"\s+vs\s+|\s+-\s+|–|—", title, maxsplit=1)
-              if len(parts) != 2:
-                  continue
-              team_a_key = norm(parts[0])
-              team_b_key = norm(parts[1])
-              key = tuple(sorted([team_a_key, team_b_key]))
-              evs = pair_rows.get(key, [])
-              if not evs:
-                  continue
+          leagues_cfg = [
+              ("soccer_spain_la_liga", "SP1", Path("h2h_10y_la_liga.json")),
+              ("soccer_epl", "E0", Path("h2h_10y_premier.json")),
+              ("soccer_uefa_champs_league", "CL", Path("h2h_10y_champions.json")),
+          ]
 
-              evs.sort(key=lambda x: parse_date(x.get("Date", "")), reverse=True)
+          now_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-              played = 0
-              home_wins = 0
-              draws = 0
-              away_wins = 0
-              goals_sum = 0
-              btts_count = 0
-              over15_count = 0
-              over25_count = 0
+          for league_key, csv_code, out_path in leagues_cfg:
+              if out_path.exists():
+                  data = json.loads(out_path.read_text(encoding="utf-8"))
+              else:
+                  data = {"league": league_key, "years": len(seasons), "matches": {}}
 
-              hc_sum = ac_sum = c_n = 0
-              hy_sum = ay_sum = y_n = 0
-              hr_sum = ar_sum = r_n = 0
-              hst_sum = ast_sum = sot_n = 0
-              hf_sum = af_sum = f_n = 0
+              matches_store = data.setdefault("matches", {})
+              for t in (extra_titles_by_league.get(league_key) or []):
+                  if isinstance(t, str) and t.strip() and t.strip() not in matches_store:
+                      matches_store[t.strip()] = {}
 
-              team_a_wins = 0
-              team_b_wins = 0
-              ta_c_sum = tb_c_sum = ta_c_n = 0
-              ta_y_sum = tb_y_sum = ta_y_n = 0
-              ta_r_sum = tb_r_sum = ta_r_n = 0
-              ta_s_sum = tb_s_sum = ta_s_n = 0
-              ta_f_sum = tb_f_sum = ta_f_n = 0
+              rows, loaded = load_league_rows(csv_code)
+              pair_rows = {}
+              for r in rows:
+                  key = tuple(sorted([norm(r["HomeTeam"]), norm(r["AwayTeam"])]))
+                  pair_rows.setdefault(key, []).append(r)
 
-              last_meetings = []
-
-              for ev in evs:
-                  fthg = to_int(ev.get("FTHG"))
-                  ftag = to_int(ev.get("FTAG"))
-                  if fthg is None or ftag is None:
+              updated = 0
+              for title in list(matches_store.keys()):
+                  parts = re.split(r"\s+vs\s+|\s+-\s+|–|—", title, maxsplit=1)
+                  if len(parts) != 2:
                       continue
-                  played += 1
-                  total_goals = fthg + ftag
-                  goals_sum += total_goals
+                  team_a_key = norm(parts[0])
+                  team_b_key = norm(parts[1])
+                  evs = pair_rows.get(tuple(sorted([team_a_key, team_b_key])), [])
+                  if not evs:
+                      continue
 
-                  ev_home_key = norm(ev.get("HomeTeam", ""))
-                  a_is_home = (ev_home_key == team_a_key)
+                  evs.sort(key=lambda x: parse_date(x.get("Date", "")), reverse=True)
 
-                  if fthg > ftag:
-                      home_wins += 1
-                      if a_is_home:
-                          team_a_wins += 1
+                  played = home_wins = draws = away_wins = goals_sum = 0
+                  btts_count = over15_count = over25_count = 0
+                  hc_sum = ac_sum = c_n = 0
+                  hy_sum = ay_sum = y_n = 0
+                  hr_sum = ar_sum = r_n = 0
+                  hst_sum = ast_sum = sot_n = 0
+                  hf_sum = af_sum = f_n = 0
+
+                  team_a_wins = team_b_wins = 0
+                  ta_c_sum = tb_c_sum = ta_c_n = 0
+                  ta_y_sum = tb_y_sum = ta_y_n = 0
+                  ta_r_sum = tb_r_sum = ta_r_n = 0
+                  ta_s_sum = tb_s_sum = ta_s_n = 0
+                  ta_f_sum = tb_f_sum = ta_f_n = 0
+                  last_meetings = []
+
+                  for ev in evs:
+                      fthg = to_int(ev.get("FTHG"))
+                      ftag = to_int(ev.get("FTAG"))
+                      if fthg is None or ftag is None:
+                          continue
+                      played += 1
+                      goals_sum += fthg + ftag
+                      a_is_home = (norm(ev.get("HomeTeam", "")) == team_a_key)
+
+                      if fthg > ftag:
+                          home_wins += 1
+                          if a_is_home: team_a_wins += 1
+                          else: team_b_wins += 1
+                      elif fthg == ftag:
+                          draws += 1
                       else:
-                          team_b_wins += 1
-                  elif fthg == ftag:
-                      draws += 1
-                  else:
-                      away_wins += 1
-                      if a_is_home:
-                          team_b_wins += 1
-                      else:
-                          team_a_wins += 1
+                          away_wins += 1
+                          if a_is_home: team_b_wins += 1
+                          else: team_a_wins += 1
 
-                  if fthg > 0 and ftag > 0:
-                      btts_count += 1
-                  if total_goals > 1:
-                      over15_count += 1
-                  if total_goals > 2:
-                      over25_count += 1
+                      if fthg > 0 and ftag > 0: btts_count += 1
+                      if (fthg + ftag) > 1: over15_count += 1
+                      if (fthg + ftag) > 2: over25_count += 1
 
-                  hc = to_int(ev.get("HC"))
-                  ac = to_int(ev.get("AC"))
-                  if hc is not None and ac is not None:
-                      hc_sum += hc
-                      ac_sum += ac
-                      c_n += 1
-                      ta_c_sum += hc if a_is_home else ac
-                      tb_c_sum += ac if a_is_home else hc
-                      ta_c_n += 1
-
-                  hy = to_int(ev.get("HY"))
-                  ay = to_int(ev.get("AY"))
-                  if hy is not None and ay is not None:
-                      hy_sum += hy
-                      ay_sum += ay
-                      y_n += 1
-                      ta_y_sum += hy if a_is_home else ay
-                      tb_y_sum += ay if a_is_home else hy
-                      ta_y_n += 1
-
-                  hr = to_int(ev.get("HR"))
-                  ar = to_int(ev.get("AR"))
-                  if hr is not None and ar is not None:
-                      hr_sum += hr
-                      ar_sum += ar
-                      r_n += 1
-                      ta_r_sum += hr if a_is_home else ar
-                      tb_r_sum += ar if a_is_home else hr
-                      ta_r_n += 1
-
-                  hst = to_int(ev.get("HST"))
-                  ast = to_int(ev.get("AST"))
-                  if hst is not None and ast is not None:
-                      hst_sum += hst
-                      ast_sum += ast
-                      sot_n += 1
-                      ta_s_sum += hst if a_is_home else ast
-                      tb_s_sum += ast if a_is_home else hst
-                      ta_s_n += 1
-
-                  hf = to_int(ev.get("HF"))
-                  af = to_int(ev.get("AF"))
-                  if hf is not None and af is not None:
-                      hf_sum += hf
-                      af_sum += af
-                      f_n += 1
-                      ta_f_sum += hf if a_is_home else af
-                      tb_f_sum += af if a_is_home else hf
-                      ta_f_n += 1
-
-                  if len(last_meetings) < 10:
-                      d_txt = (ev.get("Date") or "").strip()
-                      h_txt = (ev.get("HomeTeam") or "").strip()
-                      a_txt = (ev.get("AwayTeam") or "").strip()
-                      extras_match = []
+                      hc, ac = to_int(ev.get("HC")), to_int(ev.get("AC"))
                       if hc is not None and ac is not None:
-                          extras_match.append(f"córners {hc}-{ac}")
+                          hc_sum += hc; ac_sum += ac; c_n += 1
+                          ta_c_sum += hc if a_is_home else ac
+                          tb_c_sum += ac if a_is_home else hc
+                          ta_c_n += 1
+
+                      hy, ay = to_int(ev.get("HY")), to_int(ev.get("AY"))
                       if hy is not None and ay is not None:
-                          extras_match.append(f"amarillas {hy}-{ay}")
-                      if (hr or 0) > 0 or (ar or 0) > 0:
-                          extras_match.append(f"rojas {hr or 0}-{ar or 0}")
-                      ext_str = f" ({', '.join(extras_match)})" if extras_match else ""
-                      last_meetings.append(f"{d_txt}: {h_txt} {fthg}-{ftag} {a_txt}{ext_str}")
+                          hy_sum += hy; ay_sum += ay; y_n += 1
+                          ta_y_sum += hy if a_is_home else ay
+                          tb_y_sum += ay if a_is_home else hy
+                          ta_y_n += 1
 
-              if played == 0:
-                  continue
+                      hr, ar = to_int(ev.get("HR")), to_int(ev.get("AR"))
+                      if hr is not None and ar is not None:
+                          hr_sum += hr; ar_sum += ar; r_n += 1
+                          ta_r_sum += hr if a_is_home else ar
+                          tb_r_sum += ar if a_is_home else hr
+                          ta_r_n += 1
 
-              prev = matches_store.get(title, {})
-              matches_store[title] = {
-                  "played": played,
-                  "home_wins": home_wins,
-                  "draws": draws,
-                  "away_wins": away_wins,
-                  "team_a_wins": team_a_wins,
-                  "team_b_wins": team_b_wins,
-                  "avg_goals": round(goals_sum / played, 2),
-                  "btts_pct": round((btts_count / played) * 100),
-                  "over_1_5_pct": round((over15_count / played) * 100),
-                  "over_2_5_pct": round((over25_count / played) * 100),
-                  "corners_avg": round((hc_sum + ac_sum) / (c_n * 2), 2) if c_n else None,
-                  "home_corners_avg": round(hc_sum / c_n, 2) if c_n else None,
-                  "away_corners_avg": round(ac_sum / c_n, 2) if c_n else None,
-                  "team_a_corners_avg": round(ta_c_sum / ta_c_n, 2) if ta_c_n else None,
-                  "team_b_corners_avg": round(tb_c_sum / ta_c_n, 2) if ta_c_n else None,
-                  "cards_avg": round((hy_sum + ay_sum) / (y_n * 2), 2) if y_n else None,
-                  "yellow_home_avg": round(hy_sum / y_n, 2) if y_n else None,
-                  "yellow_away_avg": round(ay_sum / y_n, 2) if y_n else None,
-                  "team_a_yellow_avg": round(ta_y_sum / ta_y_n, 2) if ta_y_n else None,
-                  "team_b_yellow_avg": round(tb_y_sum / ta_y_n, 2) if ta_y_n else None,
-                  "red_home_avg": round(hr_sum / r_n, 2) if r_n else None,
-                  "red_away_avg": round(ar_sum / r_n, 2) if r_n else None,
-                  "team_a_red_avg": round(ta_r_sum / ta_r_n, 2) if ta_r_n else None,
-                  "team_b_red_avg": round(tb_r_sum / ta_r_n, 2) if ta_r_n else None,
-                  "sot_home_avg": round(hst_sum / sot_n, 2) if sot_n else None,
-                  "sot_away_avg": round(ast_sum / sot_n, 2) if sot_n else None,
-                  "team_a_sot_avg": round(ta_s_sum / ta_s_n, 2) if ta_s_n else None,
-                  "team_b_sot_avg": round(tb_s_sum / ta_s_n, 2) if ta_s_n else None,
-                  "fouls_home_avg": round(hf_sum / f_n, 2) if f_n else None,
-                  "fouls_away_avg": round(af_sum / f_n, 2) if f_n else None,
-                  "team_a_fouls_avg": round(ta_f_sum / ta_f_n, 2) if ta_f_n else None,
-                  "team_b_fouls_avg": round(tb_f_sum / ta_f_n, 2) if ta_f_n else None,
-                  "last_meetings": last_meetings,
-                  "summary": prev.get("summary") or f"Histórico automático desde football-data.co.uk ({played} duelos).",
-              }
-              updated += 1
+                      hst, ast = to_int(ev.get("HST")), to_int(ev.get("AST"))
+                      if hst is not None and ast is not None:
+                          hst_sum += hst; ast_sum += ast; sot_n += 1
+                          ta_s_sum += hst if a_is_home else ast
+                          tb_s_sum += ast if a_is_home else hst
+                          ta_s_n += 1
 
-          data["years"] = len(seasons)
-          data["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-          path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-          print(f"Temporadas OK: {loaded_seasons} | Partidos actualizados: {updated}")
+                      hf, af = to_int(ev.get("HF")), to_int(ev.get("AF"))
+                      if hf is not None and af is not None:
+                          hf_sum += hf; af_sum += af; f_n += 1
+                          ta_f_sum += hf if a_is_home else af
+                          tb_f_sum += af if a_is_home else hf
+                          ta_f_n += 1
+
+                      if len(last_meetings) < 10:
+                          d_txt = (ev.get("Date") or "").strip()
+                          h_txt = (ev.get("HomeTeam") or "").strip()
+                          a_txt = (ev.get("AwayTeam") or "").strip()
+                          extras_match = []
+                          if hc is not None and ac is not None: extras_match.append(f"córners {hc}-{ac}")
+                          if hy is not None and ay is not None: extras_match.append(f"amarillas {hy}-{ay}")
+                          if (hr or 0) > 0 or (ar or 0) > 0: extras_match.append(f"rojas {hr or 0}-{ar or 0}")
+                          ext_str = f" ({', '.join(extras_match)})" if extras_match else ""
+                          last_meetings.append(f"{d_txt}: {h_txt} {fthg}-{ftag} {a_txt}{ext_str}")
+
+                  if played == 0:
+                      continue
+
+                  prev = matches_store.get(title, {})
+                  matches_store[title] = {
+                      "played": played,
+                      "home_wins": home_wins, "draws": draws, "away_wins": away_wins,
+                      "team_a_wins": team_a_wins, "team_b_wins": team_b_wins,
+                      "avg_goals": round(goals_sum / played, 2),
+                      "btts_pct": round((btts_count / played) * 100),
+                      "over_1_5_pct": round((over15_count / played) * 100),
+                      "over_2_5_pct": round((over25_count / played) * 100),
+                      "corners_avg": round((hc_sum + ac_sum) / (c_n * 2), 2) if c_n else None,
+                      "home_corners_avg": round(hc_sum / c_n, 2) if c_n else None,
+                      "away_corners_avg": round(ac_sum / c_n, 2) if c_n else None,
+                      "team_a_corners_avg": round(ta_c_sum / ta_c_n, 2) if ta_c_n else None,
+                      "team_b_corners_avg": round(tb_c_sum / ta_c_n, 2) if ta_c_n else None,
+                      "cards_avg": round((hy_sum + ay_sum) / (y_n * 2), 2) if y_n else None,
+                      "yellow_home_avg": round(hy_sum / y_n, 2) if y_n else None,
+                      "yellow_away_avg": round(ay_sum / y_n, 2) if y_n else None,
+                      "team_a_yellow_avg": round(ta_y_sum / ta_y_n, 2) if ta_y_n else None,
+                      "team_b_yellow_avg": round(tb_y_sum / ta_y_n, 2) if ta_y_n else None,
+                      "red_home_avg": round(hr_sum / r_n, 2) if r_n else None,
+                      "red_away_avg": round(ar_sum / r_n, 2) if r_n else None,
+                      "team_a_red_avg": round(ta_r_sum / ta_r_n, 2) if ta_r_n else None,
+                      "team_b_red_avg": round(tb_r_sum / ta_r_n, 2) if ta_r_n else None,
+                      "sot_home_avg": round(hst_sum / sot_n, 2) if sot_n else None,
+                      "sot_away_avg": round(ast_sum / sot_n, 2) if sot_n else None,
+                      "team_a_sot_avg": round(ta_s_sum / ta_s_n, 2) if ta_s_n else None,
+                      "team_b_sot_avg": round(tb_s_sum / ta_s_n, 2) if ta_s_n else None,
+                      "fouls_home_avg": round(hf_sum / f_n, 2) if f_n else None,
+                      "fouls_away_avg": round(af_sum / f_n, 2) if f_n else None,
+                      "team_a_fouls_avg": round(ta_f_sum / ta_f_n, 2) if ta_f_n else None,
+                      "team_b_fouls_avg": round(tb_f_sum / ta_f_n, 2) if ta_f_n else None,
+                      "last_meetings": last_meetings,
+                      "summary": prev.get("summary") or f"Histórico automático desde football-data.co.uk ({played} duelos).",
+                  }
+                  updated += 1
+
+              data["league"] = league_key
+              data["years"] = len(seasons)
+              data["updated_at"] = now_ts
+              out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+              print(f"{out_path.name}: temporadas={loaded}, actualizados={updated}")
           EOF
 
       - name: Commit and push if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet -- h2h_10y_la_liga.json; then
-            git add h2h_10y_la_liga.json
-            git commit -m "chore: populate h2h_10y_la_liga.json from football-data.co.uk"
+          if ! git diff --quiet -- h2h_10y_la_liga.json h2h_10y_premier.json h2h_10y_champions.json; then
+            git add h2h_10y_la_liga.json h2h_10y_premier.json h2h_10y_champions.json
+            git commit -m "chore: populate H2H JSONs for La Liga, Premier and Champions"
             git push
           fi
