@@ -1,7 +1,7 @@
 {
   "league": "soccer_spain_la_liga",
   "years": 10,
-  "updated_at": "2026-12-29T14:04:00Z",
+  "updated_at": "2026-12-29T14:17:38Z",
   "matches": {
     "Rayo Vallecano vs Atlético Madrid": {
       "played": 16,
@@ -60,6 +60,182 @@
         "2024-08-23: Sevilla 2-2 Villarreal"
       ],
       "summary": "Cruce equilibrado en La Cerámica con buena presencia de ambos marcan en los últimos cursos."
+    },
+    "Levante vs Valencia": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+    },
+    "Real Sociedad vs CA Osasuna": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+    },
+    "Real Racing Club de Santander vs Athletic Bilbao": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+    },
+    "Málaga vs Elche CF": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+    },
+    "Celta Vigo vs Deportivo La Coruña": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+    },
+    "Real Betis vs Alavés": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+    },
+    "Elche CF vs Getafe": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+    },
+    "Atlético Madrid vs Real Racing Club de Santander": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+    },
+    "Deportivo La Coruña vs Rayo Vallecano": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+    },
+    "Real Madrid vs Levante": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+    },
+    "Alavés vs Real Sociedad": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+    },
+    "Espanyol vs Real Betis": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+    },
+    "Valencia vs Málaga": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+    },
+    "Athletic Bilbao vs Villarreal": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+    },
+    "CA Osasuna vs Barcelona": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+    },
+    "Sevilla vs Celta Vigo": {
+      "played": 0,
+      "home_wins": 0,
+      "draws": 0,
+      "away_wins": 0,
+      "avg_goals": 0.0,
+      "btts_pct": 0,
+      "over_2_5_pct": 0,
+      "last_meetings": [],
+      "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
     }
   }
 }
