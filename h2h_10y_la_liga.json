@@ -1,7 +1,7 @@
 {
   "league": "soccer_spain_la_liga",
   "years": 10,
-  "updated_at": "2026-12-29T16:30:48Z",
+  "updated_at": "2026-12-29T16:41:49Z",
   "matches": {
     "soccer_spain_la_liga::Rayo Vallecano vs Atlético Madrid": {
       "played": 13,
@@ -1839,7 +1839,7 @@
         }
       },
       "seasons_loaded": 10,
-      "updated_at": "2026-12-29T16:30:28Z"
+      "updated_at": "2026-12-29T16:41:33Z"
     },
     "soccer_epl": {
       "matches": {
@@ -2228,15 +2228,35 @@
           ],
           "summary": "Histórico automático desde football-data.co.uk (18 duelos)."
         },
-        "Manchester City vs Tottenham Hotspur": {}
+        "Manchester City vs Tottenham Hotspur": {},
+        "Rayo Vallecano vs Atlético Madrid": {},
+        "Levante vs Valencia": {},
+        "Real Sociedad vs CA Osasuna": {},
+        "Espanyol vs Barcelona": {},
+        "Villarreal vs Sevilla": {},
+        "Real Madrid vs Getafe": {},
+        "Real Racing Club de Santander vs Athletic Bilbao": {},
+        "Málaga vs Elche CF": {},
+        "Celta Vigo vs Deportivo La Coruña": {},
+        "Real Betis vs Alavés": {},
+        "Elche CF vs Getafe": {},
+        "Atlético Madrid vs Real Racing Club de Santander": {},
+        "Deportivo La Coruña vs Rayo Vallecano": {},
+        "Real Madrid vs Levante": {},
+        "Alavés vs Real Sociedad": {},
+        "Espanyol vs Real Betis": {},
+        "Valencia vs Málaga": {},
+        "Athletic Bilbao vs Villarreal": {},
+        "CA Osasuna vs Barcelona": {},
+        "Sevilla vs Celta Vigo": {}
       },
       "seasons_loaded": 10,
-      "updated_at": "2026-12-29T16:30:40Z"
+      "updated_at": "2026-12-29T16:41:43Z"
     },
     "soccer_uefa_champs_league": {
       "matches": {},
       "seasons_loaded": 0,
-      "updated_at": "2026-12-29T16:30:48Z"
+      "updated_at": "2026-12-29T16:41:49Z"
     }
   }
 }
