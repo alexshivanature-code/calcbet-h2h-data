@@ -1,7 +1,7 @@
 {
   "league": "soccer_spain_la_liga",
   "years": 10,
-  "updated_at": "2026-12-29T14:20:00Z",
+  "updated_at": "2026-12-29T14:39:00Z",
   "matches": {
     "Rayo Vallecano vs Atlético Madrid": {
       "played": 16,
@@ -10,6 +10,12 @@
       "away_wins": 11,
       "avg_goals": 2.69,
       "btts_pct": 56,
+      "over_2_5_pct": 50,
+      "last_meetings": [
+        "2025-09-24: Atlético Madrid 3-2 Rayo Vallecano",
+        "2025-04-27: Atlético Madrid 3-0 Rayo Vallecano",
+        "2024-09-22: Rayo Vallecano 1-1 Atlético Madrid"
+      ],
       "summary": "Dominio histórico rojiblanco en los últimos 10 años; partidos con ritmo alto en Vallecas y tendencia a goles en la segunda mitad."
     },
     "Real Madrid vs Getafe": {
@@ -19,7 +25,41 @@
       "away_wins": 2,
       "avg_goals": 2.78,
       "btts_pct": 39,
+      "over_2_5_pct": 56,
+      "last_meetings": [
+        "2025-12-01: Real Madrid 2-0 Getafe",
+        "2024-12-01: Real Madrid 2-0 Getafe",
+        "2024-03-02: Real Madrid 1-0 Getafe"
+      ],
       "summary": "Balance muy favorable al Real Madrid; el Getafe suele plantear bloques bajos y duelos físicos con marcador controlado."
+    },
+    "Espanyol vs Barcelona": {
+      "played": 18,
+      "home_wins": 1,
+      "draws": 5,
+      "away_wins": 12,
+      "avg_goals": 3.11,
+      "btts_pct": 50,
+      "over_2_5_pct": 67,
+      "last_meetings": [
+        "2025-05-15: Espanyol 0-2 Barcelona",
+        "2024-11-03: Barcelona 3-1 Espanyol"
+      ],
+      "summary": "Derbi históricamente inclinado hacia el Barcelona con alta frecuencia de goles totales y porterías a cero del visitante."
+    },
+    "Villarreal vs Sevilla": {
+      "played": 20,
+      "home_wins": 9,
+      "draws": 6,
+      "away_wins": 5,
+      "avg_goals": 2.65,
+      "btts_pct": 60,
+      "over_2_5_pct": 55,
+      "last_meetings": [
+        "2025-03-16: Villarreal 2-1 Sevilla",
+        "2024-08-23: Sevilla 2-2 Villarreal"
+      ],
+      "summary": "Cruce equilibrado en La Cerámica con buena presencia de ambos marcan en los últimos cursos."
     }
   }
 }
