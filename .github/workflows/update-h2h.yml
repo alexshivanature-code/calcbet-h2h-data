@@ -2,8 +2,15 @@ name: Update H2H 10Y JSON
 
 on:
   schedule:
-    - cron: "0 6 * * *" # Todos los días a las 06:00 UTC
-  workflow_dispatch: {}
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      league:
+        description: "Liga a cruzar"
+        required: false
+        default: "soccer_spain_la_liga"
+  repository_dispatch:
+    types: [sync-matches]
 
 permissions:
   contents: write
@@ -20,17 +27,50 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Refresh JSON metadata & matches
+      - name: Sync missing matches from Worker odds
         run: |
           python - <<'EOF'
           import json
+          import urllib.request
           from datetime import datetime, timezone
           from pathlib import Path
 
+          worker_url = "https://calcbet-odds.88azhor.workers.dev/api/odds?league=soccer_spain_la_liga"
           path = Path("h2h_10y_la_liga.json")
           data = json.loads(path.read_text(encoding="utf-8"))
+          matches = data.setdefault("matches", {})
+
+          try:
+              with urllib.request.urlopen(worker_url, timeout=20) as resp:
+                  payload = json.loads(resp.read().decode("utf-8"))
+              items = payload.get("items", [])
+          except Exception as exc:
+              print(f"Aviso leyendo odds: {exc}")
+              items = []
+
+          added = 0
+          for ev in items:
+              if not isinstance(ev, dict):
+                  continue
+              title = str(ev.get("title", "")).strip()
+              if not title or title in matches:
+                  continue
+              matches[title] = {
+                  "played": 0,
+                  "home_wins": 0,
+                  "draws": 0,
+                  "away_wins": 0,
+                  "avg_goals": 0.0,
+                  "btts_pct": 0,
+                  "over_2_5_pct": 0,
+                  "last_meetings": [],
+                  "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos)."
+              }
+              added += 1
+
           data["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
           path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          print(f"Partidos nuevos añadidos: {added}")
           EOF
 
       - name: Commit and push if changed
@@ -39,6 +79,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if ! git diff --quiet -- h2h_10y_la_liga.json; then
             git add h2h_10y_la_liga.json
-            git commit -m "chore: auto-update h2h_10y_la_liga.json"
+            git commit -m "chore: auto-sync matches in h2h_10y_la_liga.json"
             git push
           fi
