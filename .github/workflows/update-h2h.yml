@@ -1,0 +1,44 @@
+name: Update H2H 10Y JSON
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # Todos los días a las 06:00 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  update-h2h:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Refresh JSON metadata & matches
+        run: |
+          python - <<'EOF'
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          path = Path("h2h_10y_la_liga.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          data["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          EOF
+
+      - name: Commit and push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- h2h_10y_la_liga.json; then
+            git add h2h_10y_la_liga.json
+            git commit -m "chore: auto-update h2h_10y_la_liga.json"
+            git push
+          fi
