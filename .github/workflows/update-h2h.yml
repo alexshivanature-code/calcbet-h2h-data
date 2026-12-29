@@ -137,10 +137,12 @@ jobs:
 
           updated = 0
           for title in list(matches_store.keys()):
-              parts = re.split(r"\s+vs\s+|\s+-\s+", title, maxsplit=1)
+              parts = re.split(r"\s+vs\s+|\s+-\s+|–|—", title, maxsplit=1)
               if len(parts) != 2:
                   continue
-              key = tuple(sorted([norm(parts[0]), norm(parts[1])]))
+              team_a_key = norm(parts[0])
+              team_b_key = norm(parts[1])
+              key = tuple(sorted([team_a_key, team_b_key]))
               evs = pair_rows.get(key, [])
               if not evs:
                   continue
@@ -162,6 +164,14 @@ jobs:
               hst_sum = ast_sum = sot_n = 0
               hf_sum = af_sum = f_n = 0
 
+              team_a_wins = 0
+              team_b_wins = 0
+              ta_c_sum = tb_c_sum = ta_c_n = 0
+              ta_y_sum = tb_y_sum = ta_y_n = 0
+              ta_r_sum = tb_r_sum = ta_r_n = 0
+              ta_s_sum = tb_s_sum = ta_s_n = 0
+              ta_f_sum = tb_f_sum = ta_f_n = 0
+
               last_meetings = []
 
               for ev in evs:
@@ -172,12 +182,24 @@ jobs:
                   played += 1
                   total_goals = fthg + ftag
                   goals_sum += total_goals
+
+                  ev_home_key = norm(ev.get("HomeTeam", ""))
+                  a_is_home = (ev_home_key == team_a_key)
+
                   if fthg > ftag:
                       home_wins += 1
+                      if a_is_home:
+                          team_a_wins += 1
+                      else:
+                          team_b_wins += 1
                   elif fthg == ftag:
                       draws += 1
                   else:
                       away_wins += 1
+                      if a_is_home:
+                          team_b_wins += 1
+                      else:
+                          team_a_wins += 1
 
                   if fthg > 0 and ftag > 0:
                       btts_count += 1
@@ -192,6 +214,9 @@ jobs:
                       hc_sum += hc
                       ac_sum += ac
                       c_n += 1
+                      ta_c_sum += hc if a_is_home else ac
+                      tb_c_sum += ac if a_is_home else hc
+                      ta_c_n += 1
 
                   hy = to_int(ev.get("HY"))
                   ay = to_int(ev.get("AY"))
@@ -199,6 +224,9 @@ jobs:
                       hy_sum += hy
                       ay_sum += ay
                       y_n += 1
+                      ta_y_sum += hy if a_is_home else ay
+                      tb_y_sum += ay if a_is_home else hy
+                      ta_y_n += 1
 
                   hr = to_int(ev.get("HR"))
                   ar = to_int(ev.get("AR"))
@@ -206,6 +234,9 @@ jobs:
                       hr_sum += hr
                       ar_sum += ar
                       r_n += 1
+                      ta_r_sum += hr if a_is_home else ar
+                      tb_r_sum += ar if a_is_home else hr
+                      ta_r_n += 1
 
                   hst = to_int(ev.get("HST"))
                   ast = to_int(ev.get("AST"))
@@ -213,6 +244,9 @@ jobs:
                       hst_sum += hst
                       ast_sum += ast
                       sot_n += 1
+                      ta_s_sum += hst if a_is_home else ast
+                      tb_s_sum += ast if a_is_home else hst
+                      ta_s_n += 1
 
                   hf = to_int(ev.get("HF"))
                   af = to_int(ev.get("AF"))
@@ -220,6 +254,9 @@ jobs:
                       hf_sum += hf
                       af_sum += af
                       f_n += 1
+                      ta_f_sum += hf if a_is_home else af
+                      tb_f_sum += af if a_is_home else hf
+                      ta_f_n += 1
 
                   if len(last_meetings) < 10:
                       d_txt = (ev.get("Date") or "").strip()
@@ -244,6 +281,8 @@ jobs:
                   "home_wins": home_wins,
                   "draws": draws,
                   "away_wins": away_wins,
+                  "team_a_wins": team_a_wins,
+                  "team_b_wins": team_b_wins,
                   "avg_goals": round(goals_sum / played, 2),
                   "btts_pct": round((btts_count / played) * 100),
                   "over_1_5_pct": round((over15_count / played) * 100),
@@ -251,15 +290,25 @@ jobs:
                   "corners_avg": round((hc_sum + ac_sum) / (c_n * 2), 2) if c_n else None,
                   "home_corners_avg": round(hc_sum / c_n, 2) if c_n else None,
                   "away_corners_avg": round(ac_sum / c_n, 2) if c_n else None,
+                  "team_a_corners_avg": round(ta_c_sum / ta_c_n, 2) if ta_c_n else None,
+                  "team_b_corners_avg": round(tb_c_sum / ta_c_n, 2) if ta_c_n else None,
                   "cards_avg": round((hy_sum + ay_sum) / (y_n * 2), 2) if y_n else None,
                   "yellow_home_avg": round(hy_sum / y_n, 2) if y_n else None,
                   "yellow_away_avg": round(ay_sum / y_n, 2) if y_n else None,
+                  "team_a_yellow_avg": round(ta_y_sum / ta_y_n, 2) if ta_y_n else None,
+                  "team_b_yellow_avg": round(tb_y_sum / ta_y_n, 2) if ta_y_n else None,
                   "red_home_avg": round(hr_sum / r_n, 2) if r_n else None,
                   "red_away_avg": round(ar_sum / r_n, 2) if r_n else None,
+                  "team_a_red_avg": round(ta_r_sum / ta_r_n, 2) if ta_r_n else None,
+                  "team_b_red_avg": round(tb_r_sum / ta_r_n, 2) if ta_r_n else None,
                   "sot_home_avg": round(hst_sum / sot_n, 2) if sot_n else None,
                   "sot_away_avg": round(ast_sum / sot_n, 2) if sot_n else None,
+                  "team_a_sot_avg": round(ta_s_sum / ta_s_n, 2) if ta_s_n else None,
+                  "team_b_sot_avg": round(tb_s_sum / ta_s_n, 2) if ta_s_n else None,
                   "fouls_home_avg": round(hf_sum / f_n, 2) if f_n else None,
                   "fouls_away_avg": round(af_sum / f_n, 2) if f_n else None,
+                  "team_a_fouls_avg": round(ta_f_sum / ta_f_n, 2) if ta_f_n else None,
+                  "team_b_fouls_avg": round(tb_f_sum / ta_f_n, 2) if ta_f_n else None,
                   "last_meetings": last_meetings,
                   "summary": prev.get("summary") or f"Histórico automático desde football-data.co.uk ({played} duelos).",
               }
