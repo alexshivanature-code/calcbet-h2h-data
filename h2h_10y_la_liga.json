@@ -1,7 +1,7 @@
 {
   "league": "soccer_spain_la_liga",
   "years": 10,
-  "updated_at": "2026-12-29T16:06:14Z",
+  "updated_at": "2026-12-29T16:08:04Z",
   "matches": {
     "soccer_spain_la_liga::Rayo Vallecano vs Atlético Madrid": {
       "played": 13,
@@ -1465,17 +1465,17 @@
         }
       },
       "seasons_loaded": 10,
-      "updated_at": "2026-12-29T16:05:57Z"
+      "updated_at": "2026-12-29T16:07:38Z"
     },
     "soccer_epl": {
       "matches": {},
       "seasons_loaded": 10,
-      "updated_at": "2026-12-29T16:06:07Z"
+      "updated_at": "2026-12-29T16:07:54Z"
     },
     "soccer_uefa_champs_league": {
       "matches": {},
       "seasons_loaded": 0,
-      "updated_at": "2026-12-29T16:06:14Z"
+      "updated_at": "2026-12-29T16:08:04Z"
     }
   }
 }
