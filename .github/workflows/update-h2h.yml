@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Build H2H JSONs from football-data.co.uk
+      - name: Build single multi-league H2H JSON
         run: |
           python - <<'EOF'
           import csv
@@ -39,6 +39,15 @@ jobs:
           import urllib.request
           from datetime import datetime, timezone
           from pathlib import Path
+
+          out_path = Path("h2h_10y_la_liga.json")
+          if out_path.exists():
+              data = json.loads(out_path.read_text(encoding="utf-8"))
+          else:
+              data = {"years": 10, "leagues": {}, "matches": {}}
+
+          leagues_store = data.setdefault("leagues", {})
+          legacy_matches = data.get("matches") if isinstance(data.get("matches"), dict) else {}
 
           event_path = os.environ.get("GITHUB_EVENT_PATH", "")
           seasons_raw = ""
@@ -129,20 +138,23 @@ jobs:
               return rows, loaded
 
           leagues_cfg = [
-              ("soccer_spain_la_liga", "SP1", Path("h2h_10y_la_liga.json")),
-              ("soccer_epl", "E0", Path("h2h_10y_premier.json")),
-              ("soccer_uefa_champs_league", "CL", Path("h2h_10y_champions.json")),
+              ("soccer_spain_la_liga", "SP1"),
+              ("soccer_epl", "E0"),
+              ("soccer_uefa_champs_league", "CL"),
           ]
 
-          now_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          merged_flat_matches = {}
 
-          for league_key, csv_code, out_path in leagues_cfg:
-              if out_path.exists():
-                  data = json.loads(out_path.read_text(encoding="utf-8"))
-              else:
-                  data = {"league": league_key, "years": len(seasons), "matches": {}}
+          for league_key, csv_code in leagues_cfg:
+              league_entry = leagues_store.setdefault(league_key, {"matches": {}})
+              matches_store = league_entry.setdefault("matches", {})
 
-              matches_store = data.setdefault("matches", {})
+              # Migra partidas previas si venían en el nivel raíz y el archivo era de La Liga
+              if league_key == "soccer_spain_la_liga" and not matches_store and legacy_matches:
+                  for k, v in legacy_matches.items():
+                      if isinstance(v, dict):
+                          matches_store[k] = v
+
               for t in (extra_titles_by_league.get(league_key) or []):
                   if isinstance(t, str) and t.strip() and t.strip() not in matches_store:
                       matches_store[t.strip()] = {}
@@ -256,7 +268,7 @@ jobs:
                       continue
 
                   prev = matches_store.get(title, {})
-                  matches_store[title] = {
+                  rec = {
                       "played": played,
                       "home_wins": home_wins, "draws": draws, "away_wins": away_wins,
                       "team_a_wins": team_a_wins, "team_b_wins": team_b_wins,
@@ -289,21 +301,26 @@ jobs:
                       "last_meetings": last_meetings,
                       "summary": prev.get("summary") or f"Histórico automático desde football-data.co.uk ({played} duelos).",
                   }
+                  matches_store[title] = rec
+                  merged_flat_matches[f"{league_key}::{title}"] = rec
                   updated += 1
 
-              data["league"] = league_key
-              data["years"] = len(seasons)
-              data["updated_at"] = now_ts
-              out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-              print(f"{out_path.name}: temporadas={loaded}, actualizados={updated}")
+              league_entry["seasons_loaded"] = loaded
+              league_entry["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+              print(f"{league_key}: temporadas={loaded}, actualizados={updated}")
+
+          data["matches"] = merged_flat_matches
+          data["years"] = len(seasons)
+          data["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           EOF
 
       - name: Commit and push if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet -- h2h_10y_la_liga.json h2h_10y_premier.json h2h_10y_champions.json; then
-            git add h2h_10y_la_liga.json h2h_10y_premier.json h2h_10y_champions.json
-            git commit -m "chore: populate H2H JSONs for La Liga, Premier and Champions"
+          if ! git diff --quiet -- h2h_10y_la_liga.json; then
+            git add h2h_10y_la_liga.json
+            git commit -m "chore: update multi-league h2h_10y_la_liga.json"
             git push
           fi
