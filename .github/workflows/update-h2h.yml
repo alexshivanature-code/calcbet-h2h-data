@@ -5,10 +5,10 @@ on:
     - cron: "0 6 * * *"
   workflow_dispatch:
     inputs:
-      league:
-        description: "Liga a cruzar"
+      seasons:
+        description: "Temporadas SP1 (ej: 2627,2526,2425,2324,2223)"
         required: false
-        default: "soccer_spain_la_liga"
+        default: "2627,2526,2425,2324,2223,2122,2021,1920,1819,1718"
   repository_dispatch:
     types: [sync-matches]
 
@@ -27,69 +27,197 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Sync missing matches from Worker odds
+      - name: Build H2H JSON from football-data.co.uk
         env:
-          INPUT_LEAGUE: ${{ inputs.league }}
-          PAYLOAD_LEAGUE: ${{ github.event.client_payload.league }}
-          WORKER_API_KEY: ${{ secrets.WORKER_API_KEY }}
+          INPUT_SEASONS: ${{ inputs.seasons }}
+          PAYLOAD_SEASONS: ${{ github.event.client_payload.seasons }}
         run: |
           python - <<'EOF'
+          import csv
+          import io
           import json
           import os
+          import re
+          import unicodedata
           import urllib.request
           from datetime import datetime, timezone
           from pathlib import Path
 
-          league = (
-              os.environ.get("PAYLOAD_LEAGUE")
-              or os.environ.get("INPUT_LEAGUE")
-              or "soccer_spain_la_liga"
-          ).strip()
-          worker_url = f"https://calcbet-odds.88azhor.workers.dev/api/odds?league={league}"
           path = Path("h2h_10y_la_liga.json")
           data = json.loads(path.read_text(encoding="utf-8"))
-          matches = data.setdefault("matches", {})
+          matches_store = data.setdefault("matches", {})
 
-          headers = {
-              "User-Agent": "Mozilla/5.0 (CalcBet-Updater/1.0)",
-              "Accept": "application/json",
-          }
-          api_key = os.environ.get("WORKER_API_KEY", "").strip()
-          if api_key:
-              headers["X-Api-Key"] = api_key
+          seasons_raw = (
+              os.environ.get("PAYLOAD_SEASONS")
+              or os.environ.get("INPUT_SEASONS")
+              or "2627,2526,2425,2324,2223,2122,2021,1920,1819,1718"
+          ).strip()
+          seasons = [s.strip() for s in seasons_raw.split(",") if s.strip()]
 
-          try:
-              req = urllib.request.Request(worker_url, headers=headers)
-              with urllib.request.urlopen(req, timeout=20) as resp:
-                  payload = json.loads(resp.read().decode("utf-8"))
-              items = payload.get("items", [])
-          except Exception as exc:
-              print(f"Aviso leyendo odds: {exc}")
-              items = []
-
-          added = 0
-          for ev in items:
-              if not isinstance(ev, dict):
-                  continue
-              title = str(ev.get("title", "")).strip()
-              if not title or title in matches:
-                  continue
-              matches[title] = {
-                  "played": 0,
-                  "home_wins": 0,
-                  "draws": 0,
-                  "away_wins": 0,
-                  "avg_goals": 0.0,
-                  "btts_pct": 0,
-                  "over_2_5_pct": 0,
-                  "last_meetings": [],
-                  "summary": "Pendiente de rellenar histórico real de 10 años (añadido automáticamente desde la lista de partidos).",
+          def norm(name: str) -> str:
+              s = unicodedata.normalize("NFD", name.lower())
+              s = "".join(c for c in s if unicodedata.category(c) != "Mn")
+              s = re.sub(r"\b(cf|fc|cd|ud|rcd|sd|ca|club|de|del|la|las|el|los|real|atletico|deportivo)\b", " ", s)
+              s = re.sub(r"[^a-z0-9]+", " ", s).strip()
+              aliases = {
+                  "athletic bilbao": "athletic",
+                  "athletic club": "athletic",
+                  "atletico madrid": "atletico madrid",
+                  "real betis": "betis",
+                  "celta vigo": "celta",
+                  "rc celta": "celta",
+                  "alaves": "alaves",
+                  "deportivo alaves": "alaves",
+                  "espanyol": "espanol",
+                  "rcd espanyol": "espanol",
+                  "osasuna": "osasuna",
+                  "ca osasuna": "osasuna",
+                  "rayo vallecano": "vallecano",
+                  "real sociedad": "sociedad",
+                  "real madrid": "real madrid",
+                  "barcelona": "barcelona",
+                  "fc barcelona": "barcelona",
+                  "sevilla": "sevilla",
+                  "valencia": "valencia",
+                  "villarreal": "villarreal",
+                  "getafe": "getafe",
+                  "levante": "levante",
+                  "elche": "elche",
+                  "malaga": "malaga",
+                  "la coruna": "la coruna",
+                  "racing santander": "santander",
+                  "real racing santander": "santander",
               }
-              added += 1
+              return aliases.get(s, s)
 
+          headers = {"User-Agent": "Mozilla/5.0"}
+          rows = []
+          loaded_seasons = 0
+          for season in seasons:
+              url = f"https://www.football-data.co.uk/mmz4281/{season}/SP1.csv"
+              try:
+                  req = urllib.request.Request(url, headers=headers)
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      raw = resp.read().decode("utf-8", errors="replace")
+                  reader = csv.DictReader(io.StringIO(raw))
+                  count = 0
+                  for r in reader:
+                      h = (r.get("HomeTeam") or "").strip()
+                      a = (r.get("AwayTeam") or "").strip()
+                      if not h or not a:
+                          continue
+                      rows.append(r)
+                      count += 1
+                  print(f"SP1 {season}: {count} partidos cargados")
+                  loaded_seasons += 1
+              except Exception as exc:
+                  print(f"Aviso SP1 {season}: {exc}")
+
+          def to_int(val):
+              try:
+                  return int(float(str(val).strip()))
+              except Exception:
+                  return None
+
+          def parse_date(d_str: str):
+              for fmt in ("%d/%m/%Y", "%d/%m/%y"):
+                  try:
+                      return datetime.strptime(d_str.strip(), fmt)
+                  except Exception:
+                      pass
+              return datetime.min
+
+          pair_rows = {}
+          for r in rows:
+              key = tuple(sorted([norm(r["HomeTeam"]), norm(r["AwayTeam"])]))
+              pair_rows.setdefault(key, []).append(r)
+
+          updated = 0
+          for title in list(matches_store.keys()):
+              parts = re.split(r"\s+vs\s+|\s+-\s+", title, maxsplit=1)
+              if len(parts) != 2:
+                  continue
+              key = tuple(sorted([norm(parts[0]), norm(parts[1])]))
+              evs = pair_rows.get(key, [])
+              if not evs:
+                  continue
+
+              evs.sort(key=lambda x: parse_date(x.get("Date", "")), reverse=True)
+
+              played = 0
+              home_wins = 0
+              draws = 0
+              away_wins = 0
+              goals_sum = 0
+              btts_count = 0
+              over25_count = 0
+              corners_sum = 0
+              corners_n = 0
+              cards_sum = 0
+              cards_n = 0
+              last_meetings = []
+
+              for ev in evs:
+                  fthg = to_int(ev.get("FTHG"))
+                  ftag = to_int(ev.get("FTAG"))
+                  if fthg is None or ftag is None:
+                      continue
+                  played += 1
+                  goals_sum += fthg + ftag
+                  if fthg > ftag:
+                      home_wins += 1
+                  elif fthg == ftag:
+                      draws += 1
+                  else:
+                      away_wins += 1
+
+                  if fthg > 0 and ftag > 0:
+                      btts_count += 1
+                  if (fthg + ftag) > 2:
+                      over25_count += 1
+
+                  hc = to_int(ev.get("HC"))
+                  ac = to_int(ev.get("AC"))
+                  if hc is not None and ac is not None:
+                      corners_sum += hc + ac
+                      corners_n += 1
+
+                  hy = to_int(ev.get("HY"))
+                  ay = to_int(ev.get("AY"))
+                  if hy is not None and ay is not None:
+                      cards_sum += hy + ay
+                      cards_n += 1
+
+                  if len(last_meetings) < 10:
+                      d_txt = (ev.get("Date") or "").strip()
+                      h_txt = (ev.get("HomeTeam") or "").strip()
+                      a_txt = (ev.get("AwayTeam") or "").strip()
+                      c_txt = f" ({hc + ac} corners)" if (hc is not None and ac is not None) else ""
+                      last_meetings.append(f"{d_txt}: {h_txt} {fthg}-{ftag} {a_txt}{c_txt}")
+
+              if played == 0:
+                  continue
+
+              prev = matches_store.get(title, {})
+              matches_store[title] = {
+                  "played": played,
+                  "home_wins": home_wins,
+                  "draws": draws,
+                  "away_wins": away_wins,
+                  "avg_goals": round(goals_sum / played, 2),
+                  "btts_pct": round((btts_count / played) * 100),
+                  "over_2_5_pct": round((over25_count / played) * 100),
+                  "corners_avg": round(corners_sum / corners_n, 2) if corners_n else None,
+                  "cards_avg": round(cards_sum / cards_n, 2) if cards_n else None,
+                  "last_meetings": last_meetings,
+                  "summary": prev.get("summary") or f"Historico automatico desde football-data.co.uk ({played} duelos).",
+              }
+              updated += 1
+
+          data["years"] = len(seasons)
           data["updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
           path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-          print(f"Partidos nuevos añadidos: {added}")
+          print(f"Temporadas OK: {loaded_seasons} | Partidos actualizados: {updated}")
           EOF
 
       - name: Commit and push if changed
@@ -98,6 +226,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if ! git diff --quiet -- h2h_10y_la_liga.json; then
             git add h2h_10y_la_liga.json
-            git commit -m "chore: auto-sync matches in h2h_10y_la_liga.json"
+            git commit -m "chore: populate h2h_10y_la_liga.json from football-data.co.uk"
             git push
           fi
