@@ -1,7 +1,7 @@
 {
   "league": "soccer_spain_la_liga",
   "years": 10,
-  "updated_at": "2026-12-29T16:52:41Z",
+  "updated_at": "2026-12-29T17:06:03Z",
   "matches": {
     "soccer_spain_la_liga::Rayo Vallecano vs Atlético Madrid": {
       "played": 13,
@@ -1839,7 +1839,7 @@
         }
       },
       "seasons_loaded": 10,
-      "updated_at": "2026-12-29T16:52:23Z"
+      "updated_at": "2026-12-29T17:05:33Z"
     },
     "soccer_epl": {
       "matches": {
@@ -2251,12 +2251,12 @@
         "Sevilla vs Celta Vigo": {}
       },
       "seasons_loaded": 10,
-      "updated_at": "2026-12-29T16:52:34Z"
+      "updated_at": "2026-12-29T17:05:50Z"
     },
     "soccer_uefa_champs_league": {
       "matches": {},
       "seasons_loaded": 0,
-      "updated_at": "2026-12-29T16:52:41Z"
+      "updated_at": "2026-12-29T17:06:03Z"
     }
   }
 }
